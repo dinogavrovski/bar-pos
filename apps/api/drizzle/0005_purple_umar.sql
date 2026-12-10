@@ -1,0 +1,1 @@
+ALTER TABLE "tab_items" ADD CONSTRAINT "tab_items_person_positive" CHECK ("tab_items"."person" IS NULL OR "tab_items"."person" >= 1);

@@ -2,9 +2,9 @@
 
 ## Current status
 
-- **Phase:** 1 — Domain & data model (Phase 0 done)
-- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1), `splitByPerson` (one check per person: own items + an even share of the shared items, voided items ignored, generic so checks keep item names; 94/94 shared tests green)
-- **Next task:** Schema diagram in `docs/architecture.md`, explained by me. Then Phase 1 is done.
+- **Phase:** 2 — Order terminal app (Phases 0 and 1 done; Phase 1 PR pending merge)
+- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1), `splitByPerson` (one check per person: own items + an even share of the shared items, voided items ignored, generic so checks keep item names; 94/94 shared tests green), Mermaid data-model diagram in `docs/architecture.md`, `tab_items_person_positive` check (41/41 api tests green)
+- **Next task:** Merge the Phase 1 PR (`feat/split-functions`), then plan Phase 2 (tab list, open a tab, add items) in plan mode.
 - **Blockers:** none
 
 ---
@@ -30,7 +30,7 @@ _Goal: an empty app that is already tested, containerized and checked by CI on e
 
 _Goal: the hardest design problem, solved on paper first, then in code with tests._
 
-- [ ] Schema diagram in `docs/architecture.md` (generated from the Drizzle schema), explained by me
+- [x] Schema diagram in `docs/architecture.md` (generated from the Drizzle schema), explained by me
 - [x] Drizzle schema + migrations + seed script (a realistic bar menu)
 - [x] Constraint tests: every CHECK / UNIQUE / enum / foreign key rule has a Vitest test that tries to break it
 - [x] Shared Zod schemas in `packages/shared`
@@ -165,6 +165,7 @@ _One line each: date, decision, why._
 - 2026-12-10: An AI sales assistant joins Phase 6 (Claude API tool use over fixed read-only report queries), so the project also shows LLM engineering.
 - 2026-12-10: `splitByPerson` always returns one check per person, even a 0 den one, so `checks[i]` is always person i + 1; whether to print a 0 den check is a printing decision, so the printer skips them.
 - 2026-12-10: Any waiter can add or remove a person on a tab (an everyday table action, no admin needed). Removing a person who still has items is refused by the API, so no item ever points at a person who doesn't exist.
+- 2026-12-10: `tab_items.person` gets a DB check too (`tab_items_person_positive`: null or >= 1, migration 0005), found while drawing the schema diagram. `person <= tabs.people` crosses two tables, so it stays an API rule.
 - 2026-11-16: One shift at a time per venue (morning, evening), opened and closed by a person at the real time, not fixed clock times. Enforced by a partial unique index on `venue_id` WHERE `closed_at IS NULL`.
 - 2026-11-16: A payment belongs to the shift it was taken in (`payments.shift_id`, required), not the shift the tab closed in: that is the drawer the cash is in. No payment without an open shift.
 - 2026-11-16: Shifts store `startingCash` and `countedCash` (a person decides or counts them); expected cash (start + cash amounts) and over/short are derived. The evening shift's start is a snapshot, so a bank drop between shifts is fine.
@@ -199,3 +200,4 @@ _One line per session: date, machine, what got done._
 - 2026-11-28: pnpm was blocked on this machine (pnpm 12 tried to run a downloaded pnpm 9 .exe; Windows App Control refused it). Fixed by installing pnpm 9.15.0 through npm and putting the npm folder first in the user PATH. Shift schemas (open/close, cash in cents, 0 allowed, starting max 10,000 den) and PIN login schema with tests: all shared schemas done, 61/61 green.
 - 2026-12-09: `splitEvenly` written test-first (TDD): everything in cents, spare denars spread 1 each over the first people (fairer than all to person 1), leftover cents from future discounts all to person 1, guards throw on bad input. Worst case 1.99 den gap, checked by a loop over every cent 0–20 den × 1–10 people. 77/77 green in shared.
 - 2026-12-10: splitByPerson designed by me and written by Claude under the new rules (17 tests incl. 500 seeded random tabs; I explained the per-person checks, validation order and the `!` back). 94/94 green in shared. Working rules changed to "learn a pattern once, then delegate it", scope trimmed, AI sales assistant added to Phase 6. Next: Anthropic Academy courses (Claude Code in Action, Building with the Claude API).
+- 2026-12-10: Mermaid data-model diagram in `docs/architecture.md`; drawing it found a missing DB check on `tab_items.person` (added, migration 0005, 41/41 api green). Explained the schema back: derived totals, voids kept to catch void-after-cash theft, payments point at the shift because it is the drawer, price snapshot on tab_items. Phase 1 done.
