@@ -49,6 +49,7 @@ _How bars here work: the waiter takes the order at the table, then enters it on 
 - [ ] Open a tab (name, number of people), search items by name, assign items to a person, add modifiers and notes
 - [ ] Send the order: prints a ticket with only the not-yet-sent items
 - [ ] Move an item to another person or another tab; merge two tabs (API actions, not separate pure functions)
+- [ ] Add or remove a person on a tab (any waiter, one button); a person who still has items can't be removed
 - [ ] TanStack Query with optimistic updates and rollback on error
 - [ ] Touch-first layout for a counter terminal, big touch targets
 
@@ -79,7 +80,7 @@ _No bar or kitchen display screens: the bartender gets a printed ticket as a bac
 ## Phase 5 — Payments & closing checks
 
 - [ ] Partial payments, mixed cash and card, tips
-- [ ] Split checks: print one check per person (`splitByPerson`), take each check's amount as a payment
+- [ ] Split checks: print one check per person (`splitByPerson`), take each check's amount as a payment; 0 den checks are skipped when printing
 - [ ] Close a check, reopen it (manager only), receipt view
 - [ ] Integration tests for the full payment flow
 
@@ -162,6 +163,8 @@ _One line each: date, decision, why._
 - 2026-12-10: Speed up without skipping the learning: new concepts I write with hints first; patterns I've already done by hand, Claude writes and I review and explain back. Steps are feature-sized PRs instead of one per schema.
 - 2026-12-10: Scope trimmed: no split by item (in practice that is just setting `person` on an item); move item / merge tabs become Phase 2 API actions; no simulated card flow (the card terminal is a separate device); the paper design becomes a generated schema diagram.
 - 2026-12-10: An AI sales assistant joins Phase 6 (Claude API tool use over fixed read-only report queries), so the project also shows LLM engineering.
+- 2026-12-10: `splitByPerson` always returns one check per person, even a 0 den one, so `checks[i]` is always person i + 1; whether to print a 0 den check is a printing decision, so the printer skips them.
+- 2026-12-10: Any waiter can add or remove a person on a tab (an everyday table action, no admin needed). Removing a person who still has items is refused by the API, so no item ever points at a person who doesn't exist.
 - 2026-11-16: One shift at a time per venue (morning, evening), opened and closed by a person at the real time, not fixed clock times. Enforced by a partial unique index on `venue_id` WHERE `closed_at IS NULL`.
 - 2026-11-16: A payment belongs to the shift it was taken in (`payments.shift_id`, required), not the shift the tab closed in: that is the drawer the cash is in. No payment without an open shift.
 - 2026-11-16: Shifts store `startingCash` and `countedCash` (a person decides or counts them); expected cash (start + cash amounts) and over/short are derived. The evening shift's start is a snapshot, so a bank drop between shifts is fine.
