@@ -2,9 +2,9 @@
 
 ## Current status
 
-- **Phase:** 1 — Domain & data model (Phase 0 done)
-- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1; 77/77 shared tests green)
-- **Next task:** Pure domain functions: split by person, then by item (with unit tests for every rounding edge case). First decide what happens to items with no person.
+- **Phase:** 2 — Order terminal app (Phases 0 and 1 done; Phase 1 PR pending merge)
+- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1), `splitByPerson` (one check per person: own items + an even share of the shared items, voided items ignored, generic so checks keep item names; 94/94 shared tests green), Mermaid data-model diagram in `docs/architecture.md`, `tab_items_person_positive` check (41/41 api tests green)
+- **Next task:** Merge the Phase 1 PR (`feat/split-functions`), then plan Phase 2 (tab list, open a tab, add items) in plan mode.
 - **Blockers:** none
 
 ---
@@ -30,12 +30,12 @@ _Goal: an empty app that is already tested, containerized and checked by CI on e
 
 _Goal: the hardest design problem, solved on paper first, then in code with tests._
 
-- [ ] Paper design: venue, users, items (menu), tabs, tab_items (ordered items), modifiers (→ a note), check, payment, shift
+- [x] Schema diagram in `docs/architecture.md` (generated from the Drizzle schema), explained by me
 - [x] Drizzle schema + migrations + seed script (a realistic bar menu)
 - [x] Constraint tests: every CHECK / UNIQUE / enum / foreign key rule has a Vitest test that tries to break it
 - [x] Shared Zod schemas in `packages/shared`
-- [ ] Pure domain functions: split evenly, by person, by item; move item between tabs; merge tabs
-- [ ] Unit tests for every split and rounding edge case
+- [x] Pure domain functions: split evenly, split by person
+- [x] Unit tests for every split and rounding edge case
 
 **Questions:** Splitting 1000 den three ways, where does the leftover denar go? Is a check derived from orders or stored separately? What happens to a split check when an item is voided?
 
@@ -48,6 +48,8 @@ _How bars here work: the waiter takes the order at the table, then enters it on 
 - [ ] Tab list: each user sees their open tabs
 - [ ] Open a tab (name, number of people), search items by name, assign items to a person, add modifiers and notes
 - [ ] Send the order: prints a ticket with only the not-yet-sent items
+- [ ] Move an item to another person or another tab; merge two tabs (API actions, not separate pure functions)
+- [ ] Add or remove a person on a tab (any waiter, one button); a person who still has items can't be removed
 - [ ] TanStack Query with optimistic updates and rollback on error
 - [ ] Touch-first layout for a counter terminal, big touch targets
 
@@ -78,7 +80,7 @@ _No bar or kitchen display screens: the bartender gets a printed ticket as a bac
 ## Phase 5 — Payments & closing checks
 
 - [ ] Partial payments, mixed cash and card, tips
-- [ ] Simulated card flow or Stripe test mode
+- [ ] Split checks: print one check per person (`splitByPerson`), take each check's amount as a payment; 0 den checks are skipped when printing
 - [ ] Close a check, reopen it (manager only), receipt view
 - [ ] Integration tests for the full payment flow
 
@@ -90,6 +92,7 @@ _No bar or kitchen display screens: the bartender gets a printed ticket as a bac
 - [ ] Reports: sales by hour, top items, sales per waiter, tips
 - [ ] Charts (Recharts) and data tables (TanStack Table)
 - [ ] Efficient SQL aggregations and indexes for the reports
+- [ ] AI sales assistant: a manager asks in plain language ("what sold best last Friday evening?"); Claude answers using tool use over read-only report queries, never raw SQL from the model
 
 **Questions:** Compute reports on the fly or pre-aggregate? Which indexes do your report queries need? (Use `EXPLAIN ANALYZE`.)
 
@@ -155,6 +158,14 @@ _One line each: date, decision, why._
 - 2026-11-15: Tip is its own column, not part of `amount`, so sales and tips report separately. Only card tips are recorded (they're on the terminal total); cash tips never pass through the POS.
 - 2026-11-15: A tab is paid when the sum of payment `amount`s equals the total exactly (API rule; tips don't count). Even splits use whole denars. (2026-12-08: the leftover denars are spread 1 each over the first people, not all given to the first person, so nobody pays more than 1 den above anyone else.)
 - 2026-12-09: A tab total can have leftover cents (later discounts, e.g. 10% off 125 den = 112.50 den), so `splitEvenly` must handle any whole number of cents and never lose or invent one. The whole denars are spread as usual, and all leftover cents go to the first person, so everyone else pays a round number (1,000.50 ÷ 3 = 334.50 / 333 / 333).
+- 2026-12-09: The card terminal is a separate device, not connected to the POS: the waiter types each amount into it by hand. So splitting a bill means printing one check per person; each check's amount is then taken as a normal payment.
+- 2026-12-09: Split by person: each person pays their own items plus an even share (`splitEvenly`) of the items with no person. Voided items are ignored by the function itself. An item for a person beyond `people` is a bug (throw); a tab with no items splits into zeros. The split checks always add up to the tab total.
+- 2026-12-10: Speed up without skipping the learning: new concepts I write with hints first; patterns I've already done by hand, Claude writes and I review and explain back. Steps are feature-sized PRs instead of one per schema.
+- 2026-12-10: Scope trimmed: no split by item (in practice that is just setting `person` on an item); move item / merge tabs become Phase 2 API actions; no simulated card flow (the card terminal is a separate device); the paper design becomes a generated schema diagram.
+- 2026-12-10: An AI sales assistant joins Phase 6 (Claude API tool use over fixed read-only report queries), so the project also shows LLM engineering.
+- 2026-12-10: `splitByPerson` always returns one check per person, even a 0 den one, so `checks[i]` is always person i + 1; whether to print a 0 den check is a printing decision, so the printer skips them.
+- 2026-12-10: Any waiter can add or remove a person on a tab (an everyday table action, no admin needed). Removing a person who still has items is refused by the API, so no item ever points at a person who doesn't exist.
+- 2026-12-10: `tab_items.person` gets a DB check too (`tab_items_person_positive`: null or >= 1, migration 0005), found while drawing the schema diagram. `person <= tabs.people` crosses two tables, so it stays an API rule.
 - 2026-11-16: One shift at a time per venue (morning, evening), opened and closed by a person at the real time, not fixed clock times. Enforced by a partial unique index on `venue_id` WHERE `closed_at IS NULL`.
 - 2026-11-16: A payment belongs to the shift it was taken in (`payments.shift_id`, required), not the shift the tab closed in: that is the drawer the cash is in. No payment without an open shift.
 - 2026-11-16: Shifts store `startingCash` and `countedCash` (a person decides or counts them); expected cash (start + cash amounts) and over/short are derived. The evening shift's start is a snapshot, so a bank drop between shifts is fine.
@@ -188,3 +199,5 @@ _One line per session: date, machine, what got done._
 - 2026-11-17: Shared schemas: `addItemsInput` (lines with quantity, notes trimmed and empty turned into no note) and `takePaymentInput` (cents, sanity limits, cash-tip rule with `.refine()`), 38/38 green in shared.
 - 2026-11-28: pnpm was blocked on this machine (pnpm 12 tried to run a downloaded pnpm 9 .exe; Windows App Control refused it). Fixed by installing pnpm 9.15.0 through npm and putting the npm folder first in the user PATH. Shift schemas (open/close, cash in cents, 0 allowed, starting max 10,000 den) and PIN login schema with tests: all shared schemas done, 61/61 green.
 - 2026-12-09: `splitEvenly` written test-first (TDD): everything in cents, spare denars spread 1 each over the first people (fairer than all to person 1), leftover cents from future discounts all to person 1, guards throw on bad input. Worst case 1.99 den gap, checked by a loop over every cent 0–20 den × 1–10 people. 77/77 green in shared.
+- 2026-12-10: splitByPerson designed by me and written by Claude under the new rules (17 tests incl. 500 seeded random tabs; I explained the per-person checks, validation order and the `!` back). 94/94 green in shared. Working rules changed to "learn a pattern once, then delegate it", scope trimmed, AI sales assistant added to Phase 6. Next: Anthropic Academy courses (Claude Code in Action, Building with the Claude API).
+- 2026-12-10: Mermaid data-model diagram in `docs/architecture.md`; drawing it found a missing DB check on `tab_items.person` (added, migration 0005, 41/41 api green). Explained the schema back: derived totals, voids kept to catch void-after-cash theft, payments point at the shift because it is the drawer, price snapshot on tab_items. Phase 1 done.

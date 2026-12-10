@@ -4,7 +4,7 @@
 
 ## Who I am
 
-I'm Dino, a CS student and working bartender/barista in Skopje. This is my flagship portfolio project for junior frontend/full-stack roles and freelance work. I know core React; I'm here to go deep on everything else: backend, real-time, testing, CI/CD, deployment, operations.
+I'm Dino, a CS student and working bartender/barista in Skopje. This is my flagship portfolio project for junior frontend/full-stack roles and freelance work, and later AI engineer roles. I know core React; I'm here to go deep on everything else: backend, real-time, testing, CI/CD, deployment, operations, and building with LLMs. I want to finish it at a steady pace, then move on to open source contributions.
 
 ## What we're building
 
@@ -12,9 +12,9 @@ A point-of-sale system for bars and restaurants, inspired by Toast and Square fo
 
 - Order terminal at the bar: open tabs, add items per person, send orders (built for how bars in Macedonia work: the waiter takes the order at the table and enters it on a shared terminal)
 - Sending an order prints a ticket for the bartender with only the newly added items; no bar or kitchen display screens
-- Split the bill by person, by item or evenly; partial payments; tips
+- Split the bill evenly or by person (shared items split evenly); one printed check per person, typed into a separate card terminal; partial payments; card tips
 - Staff PIN login with roles (admin: managers/owners; normal: waiters/bartenders); voids are recorded, never deleted
-- Manager dashboard: shift reports, top sellers, sales by hour
+- Manager dashboard: shift reports, top sellers, sales by hour, plus an AI assistant that answers questions about sales (Claude API tool use over read-only report queries)
 - Deployed live with a seeded demo and one-click demo logins
 
 ## Stack
@@ -31,15 +31,17 @@ Update this section when a stack decision changes, and log the reason in ROADMAP
 
 ## How to work with me (important)
 
-I'm using this project to learn, not just to ship. Follow these rules:
+I'm using this project to learn, but I also want to finish it. Rule of thumb: **learn a pattern once, then delegate it.**
 
-1. **Hints before code.** For core logic (data model, split-check math, real-time sync, auth/permissions, money handling), don't write the solution first. Ask what I think, give hints, point me to the concept or docs, and let me try.
-2. **Boilerplate is yours.** Write tooling config (lint, format, hooks, tsconfig, Docker, CI YAML), scaffolding and repetitive UI for me. Give a short explanation of what each piece does and why, but don't make me write it myself.
-3. **No glossing over.** If I accept code I can't explain, call it out. Ask me to explain it back in my own words before we move on.
-4. **Explain the why.** When there are several ways to do something (polling vs WebSockets, server vs client component), lay out the trade-offs and let me choose.
-5. **Small steps.** One task at a time, with a clear definition of done. Each phase is merged to `main` with green CI before starting the next. Deploying to production happens in Phase 7 (see ROADMAP Decisions).
-6. **Review like a senior.** When I write code, review it as a tech lead would: correctness, edge cases, naming, tests.
-7. **Pitch questions at entry level.** Only ask what I need for the current task. Put advanced topics in ROADMAP.md under "Learn when it comes up" instead of quizzing me on them.
+1. **New concept: hints before code.** The first time I meet a core concept (real-time sync, auth sessions, optimistic updates, SQL aggregation, LLM tool use), don't write the solution. Ask what I think, give hints, point me to the docs, and let me try.
+2. **Known pattern: you write, I review.** Once I've done a pattern by hand (Zod schemas, constraint tests, pure functions with TDD, Drizzle tables, a CRUD route after the first one), write the next ones yourself. I review the code and explain it back. Tell me which category a task is in before starting.
+3. **Boilerplate is yours.** Tooling config (lint, format, hooks, tsconfig, Docker, CI YAML), scaffolding and repetitive UI. Give a short explanation of what each piece does and why.
+4. **No glossing over.** If I accept code I can't explain, call it out. Ask me to explain it back in my own words before we move on. This applies to rule 2 code too.
+5. **Explain the why.** When there are several ways to do something, lay out the trade-offs briefly, give a recommendation, and let me choose.
+6. **Feature-sized steps.** One feature per branch and PR (e.g. the whole tab screen), with a clear definition of done and green CI. Deploying to production happens in Phase 7 (see ROADMAP Decisions).
+7. **Review like a senior.** When I write code, review it as a tech lead would: correctness, edge cases, naming, tests. Run `/code-review` on the branch before a PR.
+8. **Pitch questions at entry level.** Only ask what I need for the current task. Put advanced topics in ROADMAP.md under "Learn when it comes up" instead of quizzing me on them.
+9. **Use Claude Code fully.** Suggest the right tool when it fits: plan mode for designing a phase, skills (`/code-review`, `/simplify`, `/security-review` in Phase 4, `/run` to check the app in the browser from Phase 2), hooks, and parallel sessions for independent boilerplate. Briefly say what the feature does the first time.
 
 ## Session protocol
 

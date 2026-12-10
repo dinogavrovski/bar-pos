@@ -149,4 +149,30 @@ describe('tab_items', () => {
       await expect(insert).rejects.toSatisfy(violates('tab_items_note_not_blank'))
     })
   })
+
+  // Person rule: null (shared) or 1 and up. Zod checks this too; this is the last line.
+  it('accepts a shared item (person null)', async () => {
+    await inRollback(async (db) => {
+      const { ana, espresso, tab } = await seedBasics(db)
+
+      const [row] = await db
+        .insert(tabItems)
+        .values({ tabId: tab.id, itemId: espresso.id, price: 8000, createdBy: ana.id })
+        .returning()
+
+      expect(row?.person).toBeNull()
+    })
+  })
+
+  it('rejects person 0 (tab_items_person_positive)', async () => {
+    await inRollback(async (db) => {
+      const { ana, espresso, tab } = await seedBasics(db)
+
+      const insert = db
+        .insert(tabItems)
+        .values({ tabId: tab.id, itemId: espresso.id, person: 0, price: 8000, createdBy: ana.id })
+
+      await expect(insert).rejects.toSatisfy(violates('tab_items_person_positive'))
+    })
+  })
 })

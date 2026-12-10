@@ -29,5 +29,7 @@ export const tabItems = pgTable(
     check('tab_items_price_positive', sql`${ti.price} > 0`),
     check('tab_items_void_complete', sql`(${ti.voidedAt} IS NULL) = (${ti.voidedBy} IS NULL)`),
     check('tab_items_note_not_blank', sql`${ti.note} IS NULL OR LENGTH(TRIM(${ti.note})) > 0`),
+    // null = shared item. "person <= tabs.people" compares two tables, so that one is an API rule.
+    check('tab_items_person_positive', sql`${ti.person} IS NULL OR ${ti.person} >= 1`),
   ],
 )
