@@ -29,6 +29,9 @@ RUN pnpm install --frozen-lockfile --filter "@barpos/web..." --ignore-scripts
 COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/web apps/web
+# The /api rewrite in next.config.ts is fixed at BUILD time, so the API address must be known here.
+ARG API_URL=http://api:3001
+ENV API_URL=$API_URL
 RUN pnpm --filter @barpos/web build
 
 # ---------- runtime ----------

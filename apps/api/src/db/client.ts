@@ -1,4 +1,4 @@
-import { drizzle } from 'drizzle-orm/node-postgres'
+import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import pg from 'pg'
 import * as schema from './schema/index.js'
 
@@ -20,3 +20,7 @@ pool.on('error', (err) => {
 
 // casing must match drizzle.config.ts, or queries will use different column names than the migrations created.
 export const db = drizzle(pool, { schema, casing: 'snake_case' })
+
+// The type of a Drizzle database with our schema. The real `db` and a test transaction
+// (see test/db.ts) both have it, so routes work with either.
+export type Db = NodePgDatabase<typeof schema>

@@ -1,6 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify'
 import { sql } from 'drizzle-orm'
-import { db } from '../db/client.js'
 
 export const healthRoutes: FastifyPluginAsync = async (app) => {
   // Liveness: "is the process running and able to answer?"
@@ -13,7 +12,7 @@ export const healthRoutes: FastifyPluginAsync = async (app) => {
   app.get('/health/ready', async (request, reply) => {
     try {
       // The cheapest possible query: proves we can get a connection and Postgres answers.
-      await db.execute(sql`select 1`)
+      await app.db.execute(sql`select 1`)
       return { status: 'ok', db: 'up' }
     } catch (err) {
       request.log.error({ err }, 'readiness check: database unreachable')
