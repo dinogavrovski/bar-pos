@@ -2,9 +2,9 @@
 
 ## Current status
 
-- **Phase:** 2 — Order terminal app (Phases 0 and 1 done; Phase 1 PR pending merge)
-- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1), `splitByPerson` (one check per person: own items + an even share of the shared items, voided items ignored, generic so checks keep item names; 94/94 shared tests green), Mermaid data-model diagram in `docs/architecture.md`, `tab_items_person_positive` check (41/41 api tests green)
-- **Next task:** Merge the Phase 1 PR (`feat/split-functions`), then plan Phase 2 (tab list, open a tab, add items) in plan mode.
+- **Phase:** 2 — Order terminal app (Phases 0 and 1 done)
+- **Last done:** Monorepo scaffold, architecture sketch, CLAUDE.md moved to repo root, ESLint + Prettier + husky/lint-staged pre-commit hook, Postgres 18 in docker-compose + first Drizzle migration (`venues`), round 1 of the data model in Drizzle (users, items, tabs, tab_items with check/unique constraints, 13 constraint tests against real Postgres), `/api/health/live` + `/api/health/ready` and a server-rendered status page, multi-stage Dockerfiles (api 289 MB, web 356 MB) runnable with `pnpm stack:up`, GitHub Actions CI (checks + Postgres-backed tests + image builds), branch protection on `main`, modifiers as a `note` on tab_items, money round: `payments` table (cash/card, amount, card-only tip), shifts round: `shifts` table with a partial unique index (one open shift per venue) and `shiftId` on payments (39/39 green), `pnpm db:seed` (Bar Demo: 5 staff, 303 real menu items), all shared Zod request schemas (tab, items, payment, shifts, PIN login; 61 unit tests), `splitEvenly` in `packages/shared` (cents in/out, spare denars spread, leftover cents to person 1), `splitByPerson` (one check per person: own items + an even share of the shared items, voided items ignored, generic so checks keep item names; 94/94 shared tests green), Mermaid data-model diagram in `docs/architecture.md`, `tab_items_person_positive` check, Phase 2 slice 1: tab list + open a tab end to end (Fastify routes with Zod + rollback route tests, faked waiter login, Tailwind + shadcn terminal UI, first TanStack Query hooks; 52/52 api tests green)
+- **Next task:** Phase 2 slice 2: a tab's detail screen: search the menu, add items per person with notes, with an optimistic update (first time: hints first).
 - **Blockers:** none
 
 ---
@@ -45,8 +45,9 @@ _Goal: the hardest design problem, solved on paper first, then in code with test
 
 _How bars here work: the waiter takes the order at the table, then enters it on a shared terminal at the bar._
 
-- [ ] Tab list: each user sees their open tabs
-- [ ] Open a tab (name, number of people), search items by name, assign items to a person, add modifiers and notes
+- [x] Tab list: each user sees their open tabs
+- [x] Open a tab (name, number of people)
+- [ ] Search items by name, assign items to a person, add modifiers and notes
 - [ ] Send the order: prints a ticket with only the not-yet-sent items
 - [ ] Move an item to another person or another tab; merge two tabs (API actions, not separate pure functions)
 - [ ] Add or remove a person on a tab (any waiter, one button); a person who still has items can't be removed
@@ -166,6 +167,10 @@ _One line each: date, decision, why._
 - 2026-12-10: `splitByPerson` always returns one check per person, even a 0 den one, so `checks[i]` is always person i + 1; whether to print a 0 den check is a printing decision, so the printer skips them.
 - 2026-12-10: Any waiter can add or remove a person on a tab (an everyday table action, no admin needed). Removing a person who still has items is refused by the API, so no item ever points at a person who doesn't exist.
 - 2026-12-10: `tab_items.person` gets a DB check too (`tab_items_person_positive`: null or >= 1, migration 0005), found while drawing the schema diagram. `person <= tabs.people` crosses two tables, so it stays an API rule.
+- 2026-12-10: Routes get the database from `app.db`, injected by `buildApp({ db })`, never by importing it. Route tests pass the `inRollback` transaction, so they roll back like the constraint tests.
+- 2026-12-10: Request bodies are checked with the shared Zod schemas via `parseBody()` (manual `safeParse`, no Fastify Zod plugin). Every validation error is 400 `{ error, issues: [{ path, message }] }`, so the terminal shows the same messages the shared tests assert.
+- 2026-12-10: The browser calls `/api/...` on the page's own origin and Next rewrites it to the API (`next.config.ts`), like Caddy will in production: no CORS, and Phase 4 cookies just work. The rewrite is fixed at build time, so the web Dockerfile sets `API_URL` before `next build`.
+- 2026-12-10: UI kit: Tailwind v4 + shadcn/ui (base-nova style, Base UI primitives, the `cn` helper); the components live in `apps/web/components/ui` and are ours to edit. Next resolves the `.js` imports in `packages/shared` to `.ts` through a webpack `extensionAlias`.
 - 2026-11-16: One shift at a time per venue (morning, evening), opened and closed by a person at the real time, not fixed clock times. Enforced by a partial unique index on `venue_id` WHERE `closed_at IS NULL`.
 - 2026-11-16: A payment belongs to the shift it was taken in (`payments.shift_id`, required), not the shift the tab closed in: that is the drawer the cash is in. No payment without an open shift.
 - 2026-11-16: Shifts store `startingCash` and `countedCash` (a person decides or counts them); expected cash (start + cash amounts) and over/short are derived. The evening shift's start is a snapshot, so a bank drop between shifts is fine.
@@ -185,7 +190,7 @@ _One line each: date, decision, why._
 
 _Anything that works but I can't fully explain yet. Clear these weekly._
 
-- (empty)
+- Login: the terminal sends the chosen waiter's id in an `x-user-id` header and the API trusts it (`apps/api/src/current-user.ts`), so anyone can claim to be anyone. `GET /api/staff` lists every user for the "Who are you?" picker. Replaced by PIN login in Phase 4.
 
 ## Session log
 
@@ -201,3 +206,4 @@ _One line per session: date, machine, what got done._
 - 2026-12-09: `splitEvenly` written test-first (TDD): everything in cents, spare denars spread 1 each over the first people (fairer than all to person 1), leftover cents from future discounts all to person 1, guards throw on bad input. Worst case 1.99 den gap, checked by a loop over every cent 0–20 den × 1–10 people. 77/77 green in shared.
 - 2026-12-10: splitByPerson designed by me and written by Claude under the new rules (17 tests incl. 500 seeded random tabs; I explained the per-person checks, validation order and the `!` back). 94/94 green in shared. Working rules changed to "learn a pattern once, then delegate it", scope trimmed, AI sales assistant added to Phase 6. Next: Anthropic Academy courses (Claude Code in Action, Building with the Claude API).
 - 2026-12-10: Mermaid data-model diagram in `docs/architecture.md`; drawing it found a missing DB check on `tab_items.person` (added, migration 0005, 41/41 api green). Explained the schema back: derived totals, voids kept to catch void-after-cash theft, payments point at the shift because it is the drawer, price snapshot on tab_items. Phase 1 done.
+- 2026-12-13: Phase 2 slice 1 (tab list + open a tab). Claude: db injection, faked `x-user-id` login, `parseBody`, `/api/staff`, all 10 tabs route tests first (my request: tests before code), Tailwind + shadcn UI, Query provider, `/api` rewrite. Me: `GET`/`POST /api/tabs` (venue-scoped, one `tabSummary` column set) and my first TanStack Query hooks. The browser check caught a cache bug: `queryKey: ['tabs']` showed Ivo's list to Dino; fixed with the waiter id in the key. Explained prefix matching in `invalidateQueries` and `import type` back.
