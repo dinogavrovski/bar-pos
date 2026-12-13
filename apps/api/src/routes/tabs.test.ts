@@ -2,8 +2,9 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { pool } from '../db/client.js'
 import { buildApp } from '../app.js'
 import { eq } from 'drizzle-orm'
-import { tabs } from '../db/schema/index.js'
+import { tabItems, tabs } from '../db/schema/index.js'
 import { inRollback, seedBasics } from '../test/db.js'
+import { seedOtherVenue } from '../test/other-venue.js'
 
 afterAll(async () => {
   await pool.end()
@@ -238,6 +239,102 @@ describe('POST /api/tabs', () => {
       })
 
       expect(res.statusCode).toBe(401)
+    })
+  })
+})
+
+describe('GET /api/tabs/:id', () => {
+  it('returns the tab with its lines, oldest first, without voided ones', async () => {
+    await inRollback(async (db) => {
+      const { ana, bojan, espresso, tab } = await seedBasics(db)
+      const sentAt = new Date('2026-12-13T18:00:00Z')
+      const [first, , third] = await db
+        .insert(tabItems)
+        .values([
+          { tabId: tab.id, itemId: espresso.id, price: 8000, createdBy: ana.id, person: 1, sentAt },
+          // voided: kept in the DB for the audit trail, but not on the tab screen
+          {
+            tabId: tab.id,
+            itemId: espresso.id,
+            price: 8000,
+            createdBy: ana.id,
+            voidedAt: new Date(),
+            voidedBy: bojan.id,
+          },
+          { tabId: tab.id, itemId: espresso.id, price: 8000, createdBy: ana.id, note: 'no sugar' },
+        ])
+        .returning()
+      const app = buildApp({ logger: false, db })
+
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/tabs/${tab.id}`,
+        headers: as(ana.id),
+      })
+
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toEqual({
+        id: tab.id,
+        name: "Marko's group",
+        people: 3,
+        openedAt: tab.openedAt.toISOString(),
+        closedAt: null,
+        items: [
+          {
+            id: first!.id,
+            itemId: espresso.id,
+            name: 'Espresso',
+            price: 8000,
+            person: 1,
+            note: null,
+            sentAt: sentAt.toISOString(),
+          },
+          {
+            id: third!.id,
+            itemId: espresso.id,
+            name: 'Espresso',
+            price: 8000,
+            person: null,
+            note: 'no sugar',
+            sentAt: null,
+          },
+        ],
+      })
+    })
+  })
+
+  it("lets another waiter of the venue open it, but not another venue's waiter", async () => {
+    await inRollback(async (db) => {
+      const { bojan, tab } = await seedBasics(db) // Ana's tab
+      const other = await seedOtherVenue(db)
+      const app = buildApp({ logger: false, db })
+
+      const sameVenue = await app.inject({
+        method: 'GET',
+        url: `/api/tabs/${tab.id}`,
+        headers: as(bojan.id),
+      })
+      const otherVenue = await app.inject({
+        method: 'GET',
+        url: `/api/tabs/${tab.id}`,
+        headers: as(other.waiter.id),
+      })
+
+      expect(sameVenue.statusCode).toBe(200)
+      expect(otherVenue.statusCode).toBe(404)
+      expect(otherVenue.json()).toEqual({ error: 'Tab not found' })
+    })
+  })
+
+  it('answers 404 (not 500) for ids that cannot be a tab', async () => {
+    await inRollback(async (db) => {
+      const { ana } = await seedBasics(db)
+      const app = buildApp({ logger: false, db })
+
+      for (const id of ['999999', 'abc', '1.5', '99999999999']) {
+        const res = await app.inject({ method: 'GET', url: `/api/tabs/${id}`, headers: as(ana.id) })
+        expect(res.statusCode, `tab id ${id}`).toBe(404)
+      }
     })
   })
 })

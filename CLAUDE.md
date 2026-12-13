@@ -20,7 +20,7 @@ A point-of-sale system for bars and restaurants, inspired by Toast and Square fo
 ## Stack
 
 - Monorepo: pnpm workspaces (`apps/web`, `apps/api`, `packages/shared`)
-- Web: Next.js (App Router), TypeScript strict, Tailwind + shadcn/ui, TanStack Query
+- Web: Next.js (App Router), TypeScript strict, Tailwind + shadcn/ui, TanStack Query, Fuse.js (fuzzy menu search)
 - API: Node + Fastify, WebSockets, Zod validation (schemas shared with the frontend)
 - DB: PostgreSQL + Drizzle ORM with migrations
 - Tests: Vitest (unit/integration), Playwright (E2E)

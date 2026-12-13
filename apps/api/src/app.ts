@@ -3,6 +3,8 @@ import { db as defaultDb, pool, type Db } from './db/client.js'
 import { healthRoutes } from './routes/health.js'
 import { staffRoutes } from './routes/staff.js'
 import { tabsRoutes } from './routes/tabs.js'
+import { itemsRoutes } from './routes/items.js'
+import { tabItemsRoutes } from './routes/tab-items.js'
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -44,6 +46,8 @@ export function buildApp({ logger = true, db = defaultDb }: BuildAppOptions = {}
   app.register(healthRoutes, { prefix: '/api' })
   app.register(staffRoutes, { prefix: '/api' })
   app.register(tabsRoutes, { prefix: '/api' })
+  app.register(tabItemsRoutes, { prefix: '/api' })
+  app.register(itemsRoutes, { prefix: '/api' })
 
   // Close the pool only if it's ours. A test's transaction belongs to the test,
   // and other test files still need the pool.

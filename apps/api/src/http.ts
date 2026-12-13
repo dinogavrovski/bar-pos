@@ -21,10 +21,31 @@ export function parseBody<S extends z.ZodType>(
   const result = schema.safeParse(body)
   if (result.success) return result.data
 
-  const payload: ValidationError = {
-    error: 'Invalid request',
-    issues: result.error.issues.map((issue) => ({ path: issue.path, message: issue.message })),
-  }
-  void reply.code(400).send(payload)
+  sendIssues(
+    reply,
+    result.error.issues.map((issue) => ({ path: issue.path, message: issue.message })),
+  )
   return undefined
+}
+
+/**
+ * Sends a 400 in the same shape as a Zod failure, for rules only the API can check
+ * (they need the database), e.g. sendIssues(reply, [{ path: ['items', 0, 'person'], message }]).
+ */
+export function sendIssues(reply: FastifyReply, issues: ValidationError['issues']) {
+  const payload: ValidationError = { error: 'Invalid request', issues }
+  return reply.code(400).send(payload)
+}
+
+// Our ids are Postgres `integer`s: anything bigger would make a query fail (500).
+const MAX_INT4 = 2_147_483_647
+
+/**
+ * An id from the URL or a header ("42") as a number, or undefined if it can't be one of our ids
+ * ("abc", "1.5", "-3", "99999999999"). Callers answer 404 (or 401) for undefined, never 500.
+ */
+export function parseId(value: unknown): number | undefined {
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return undefined
+  const id = Number(value)
+  return id >= 1 && id <= MAX_INT4 ? id : undefined
 }

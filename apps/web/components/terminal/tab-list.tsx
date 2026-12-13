@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { TabSummary } from '@/lib/api'
 
@@ -25,17 +26,19 @@ export function TabList({ tabs, isPending, error }: Props) {
     <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
       {tabs.map((tab) => (
         <li key={tab.id}>
-          <Card className="h-full min-h-28">
-            <CardHeader>
-              <CardTitle className="text-lg">{tab.name}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex justify-between text-sm text-muted-foreground">
-              <span>
-                {tab.people} {tab.people === 1 ? 'person' : 'people'}
-              </span>
-              <span>{time.format(new Date(tab.openedAt))}</span>
-            </CardContent>
-          </Card>
+          <Link href={`/tabs/${tab.id}`} className="block h-full rounded-xl active:scale-[0.98]">
+            <Card className="h-full min-h-28 hover:bg-neutral-50">
+              <CardHeader>
+                <CardTitle className="text-lg">{tab.name}</CardTitle>
+              </CardHeader>
+              <CardContent className="flex justify-between text-sm text-muted-foreground">
+                <span>
+                  {tab.people} {tab.people === 1 ? 'person' : 'people'}
+                </span>
+                <span>{time.format(new Date(tab.openedAt))}</span>
+              </CardContent>
+            </Card>
+          </Link>
         </li>
       ))}
     </ul>
