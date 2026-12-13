@@ -12,9 +12,14 @@ export const items = pgTable(
       .notNull(),
     name: text().notNull(),
     description: text(),
+    // The menu's own grouping ("Пиво", "Кафе"), shown as buttons on the terminal.
+    category: text().notNull(),
     station: stationType().notNull(),
     price: integer().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
-  (i) => [check('items_price_positive', sql`${i.price} > 0`)],
+  (i) => [
+    check('items_price_positive', sql`${i.price} > 0`),
+    check('items_category_not_blank', sql`LENGTH(TRIM(${i.category})) > 0`),
+  ],
 )

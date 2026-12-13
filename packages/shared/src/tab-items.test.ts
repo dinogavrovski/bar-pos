@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { addItemsInput, MAX_LINES, MAX_NOTE_LENGTH, MAX_QUANTITY } from './tab-items.js'
+import {
+  addItemsInput,
+  MAX_LINES,
+  MAX_NOTE_LENGTH,
+  MAX_QUANTITY,
+  updateTabItemInput,
+} from './tab-items.js'
 
 // A valid line to start from; each test changes ONE thing, so it breaks exactly one rule.
 const skopsko = { itemId: 37, quantity: 2 }
@@ -125,5 +131,58 @@ describe('addItemsInput', () => {
     const result = addItemsInput.safeParse({ items: [skopsko, { ...skopsko, quantity: 0 }] })
 
     expect(firstIssue(result).path).toEqual(['items', 1, 'quantity'])
+  })
+})
+
+describe('updateTabItemInput', () => {
+  const parse = (input: unknown) => updateTabItemInput.safeParse(input)
+  const issue = (input: unknown) => {
+    const first = parse(input).error?.issues[0]
+    return { path: first?.path, message: first?.message }
+  }
+
+  it('changes only the person', () => {
+    expect(parse({ person: 2 }).data).toEqual({ person: 2 })
+  })
+
+  it('moves an item to shared with person null', () => {
+    expect(parse({ person: null }).data).toEqual({ person: null })
+  })
+
+  it('sets a trimmed note', () => {
+    expect(parse({ note: '  no ice \n' }).data).toEqual({ note: 'no ice' })
+  })
+
+  it('clears the note with null or with an empty/blank note', () => {
+    expect(parse({ note: null }).data).toEqual({ note: null })
+    expect(parse({ note: '' }).data).toEqual({ note: null })
+    expect(parse({ note: '   ' }).data).toEqual({ note: null })
+  })
+
+  it('changes both at once', () => {
+    expect(parse({ person: 1, note: 'no olives' }).data).toEqual({ person: 1, note: 'no olives' })
+  })
+
+  it('rejects an empty change', () => {
+    expect(issue({})).toEqual({ path: [], message: 'Change the person or the note' })
+  })
+
+  it('drops fields the client must not set, so price alone is an empty change', () => {
+    expect(issue({ price: 1 })).toEqual({ path: [], message: 'Change the person or the note' })
+  })
+
+  it('rejects person 0 and a fractional person', () => {
+    expect(issue({ person: 0 })).toEqual({ path: ['person'], message: 'Person must be at least 1' })
+    expect(issue({ person: 1.5 })).toEqual({
+      path: ['person'],
+      message: 'Person must be a whole number',
+    })
+  })
+
+  it(`rejects a note over ${MAX_NOTE_LENGTH} characters`, () => {
+    expect(issue({ note: 'x'.repeat(MAX_NOTE_LENGTH + 1) })).toEqual({
+      path: ['note'],
+      message: `Note must be at most ${MAX_NOTE_LENGTH} characters`,
+    })
   })
 })

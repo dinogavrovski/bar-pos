@@ -44,7 +44,7 @@ export async function seedBasics(db: TestDb) {
 
   const [espresso] = await db
     .insert(schema.items)
-    .values({ venueId: venue.id, name: 'Espresso', station: 'bar', price: 8000 })
+    .values({ venueId: venue.id, name: 'Espresso', category: 'Кафе', station: 'bar', price: 8000 })
     .returning()
   if (!espresso) throw new Error('seed failed: item')
 

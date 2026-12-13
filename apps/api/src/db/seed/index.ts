@@ -50,6 +50,7 @@ async function seed() {
         venueId: venue.id,
         name,
         description: description ?? null,
+        category: cat.category,
         station: cat.station,
         price: priceDen * 100, // denars -> cents
       })),

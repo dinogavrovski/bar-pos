@@ -43,6 +43,13 @@
       "when": 1796924534945,
       "tag": "0005_purple_umar",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797159880702,
+      "tag": "0006_fixed_jocasta",
+      "breakpoints": true
     }
   ]
 }

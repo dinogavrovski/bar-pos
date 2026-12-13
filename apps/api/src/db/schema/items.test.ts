@@ -19,6 +19,7 @@ describe('items', () => {
       const insert = db.insert(items).values({
         venueId: venue.id,
         name: 'Burger',
+        category: 'Месо',
         // TypeScript already refuses 'kitchn' (it's not 'bar' | 'kitchen'), so we force it
         // through to prove the DATABASE also refuses it, e.g. for raw SQL or a buggy cast.
         station: 'kitchn' as never,
@@ -49,11 +50,28 @@ describe('items', () => {
       const insert = db.insert(items).values({
         venueId: venue.id,
         name: 'Burger',
+        category: 'Месо',
         station: 'kitchen',
         price: 0,
       })
 
       await expect(insert).rejects.toSatisfy(violates('items_price_positive'))
+    })
+  })
+
+  it('rejects a blank category (items_category_not_blank)', async () => {
+    await inRollback(async (db) => {
+      const { venue } = await seedBasics(db)
+
+      const insert = db.insert(items).values({
+        venueId: venue.id,
+        name: 'Burger',
+        category: '  ',
+        station: 'kitchen',
+        price: 30000,
+      })
+
+      await expect(insert).rejects.toSatisfy(violates('items_category_not_blank'))
     })
   })
 })

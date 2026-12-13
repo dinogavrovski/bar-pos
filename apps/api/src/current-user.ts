@@ -1,6 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
 import { eq } from 'drizzle-orm'
 import { users } from './db/schema/index.js'
+import { parseId } from './http.js'
 
 export type CurrentUser = {
   id: number
@@ -16,9 +17,6 @@ declare module 'fastify' {
   }
 }
 
-// users.id is a Postgres `integer`: anything bigger would make the query fail (500), not 401.
-const MAX_INT4 = 2_147_483_647
-
 /**
  * FAKED until Phase 4 (see ROADMAP "Things I faked"): the terminal sends the chosen waiter's id
  * in an `x-user-id` header, and we trust it. Anyone can claim to be anyone.
@@ -27,11 +25,10 @@ const MAX_INT4 = 2_147_483_647
  * Use as a preHandler: it answers 401 and stops the request if there's no valid user.
  */
 export async function requireUser(request: FastifyRequest, reply: FastifyReply) {
-  const header = request.headers['x-user-id']
-  const id = typeof header === 'string' && /^\d+$/.test(header) ? Number(header) : NaN
+  const id = parseId(request.headers['x-user-id'])
 
   const [user] =
-    Number.isSafeInteger(id) && id <= MAX_INT4
+    id !== undefined
       ? await request.server.db
           .select({ id: users.id, name: users.name, role: users.role, venueId: users.venueId })
           .from(users)

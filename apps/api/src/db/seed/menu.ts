@@ -1,7 +1,6 @@
 // The demo menu, taken from a real Skopje bar's public menu (names and prices as listed there).
 // Prices are in DENARS here, for readability; the seed converts them to cents (× 100).
-// Grouped by the menu's own categories. The items table has no category column yet, so the
-// category is only used for this file's structure for now (a column can come in Phase 2).
+// Grouped by the menu's own categories; each item gets its category in items.category.
 // Add-ons (extra fries, sauces) are left out: they're extras on an item, not items.
 
 type Station = 'bar' | 'kitchen'

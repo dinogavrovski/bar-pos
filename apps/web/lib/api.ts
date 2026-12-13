@@ -4,6 +4,31 @@ import { currentWaiterId } from './waiter'
 export type StaffMember = { id: number; name: string; role: 'admin' | 'normal' }
 export type TabSummary = { id: number; name: string; people: number; openedAt: string }
 
+// GET /api/items: one menu entry. price is in cents.
+export type MenuItem = {
+  id: number
+  name: string
+  description: string | null
+  category: string
+  station: 'bar' | 'kitchen'
+  price: number
+}
+
+// One unit on a tab (tab_items row + the item's name). person null = shared by the table.
+// sentAt null = not printed yet, so it can still be changed.
+export type TabLine = {
+  id: number
+  itemId: number
+  name: string
+  price: number
+  person: number | null
+  note: string | null
+  sentAt: string | null
+}
+
+// GET /api/tabs/:id
+export type TabDetail = TabSummary & { closedAt: string | null; items: TabLine[] }
+
 export type Issue = { path: PropertyKey[]; message: string }
 
 // Thrown for every non-2xx answer. `issues` is filled for 400s (see apps/api/src/http.ts),
